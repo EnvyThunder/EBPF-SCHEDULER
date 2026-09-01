@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# eBPF / C
+*.o
+*.ll
+*.bc
+
+# OS
+.DS_Store
+
+# Editor
+.vscode/
+.idea/
