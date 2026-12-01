@@ -3,10 +3,16 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# eBPF / C
+# eBPF / C build artifacts
+build/
 *.o
 *.ll
 *.bc
+
+# Generated models, benchmarks, and temp files
+models/
+results/
+payload.txt
 
 # OS
 .DS_Store

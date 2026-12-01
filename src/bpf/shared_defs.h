@@ -1,36 +1,36 @@
 #ifndef __SHARED_DEFS_H
 #define __SHARED_DEFS_H
 
-/* 
- * This file defines the memory structures that are shared between
- * the eBPF kernel program (Data Plane) and the Python RL Agent (Control Plane).
+/*
+ * Memory layouts shared between the eBPF scheduler (kernel) and the C loader
+ * (userspace). Python never sees these structs directly: the loader
+ * aggregates events and talks to Python over a Unix socket as JSON.
+ *
+ * Use only fixed-width __uXX types so both sides agree on the layout.
+ * The BPF side gets them from vmlinux.h, the loader from <linux/types.h>.
  */
 
-#define MAX_ENTRIES 10240
+#define MAX_WEIGHT_ENTRIES 10240
 
-/* 
- * 1. TELEMETRY EVENT (Kernel -> Userspace)
- * This struct is passed via an eBPF Ring Buffer.
- * The kernel populates this when a task is descheduled or enqueued,
- * giving the RL agent state information to learn from.
- */
-struct telemetry_event {
-    unsigned int pid;         // Process ID
-    unsigned int tgid;        // Thread Group ID
-    unsigned long run_time;   // How long the task actually ran on the CPU (ns)
-    unsigned long wait_time;  // How long the task waited in the runqueue (ns)
-    unsigned int state;       // State of the task (e.g., RUNNING, SLEEPING)
-};
+#define WEIGHT_DEFAULT 100
+#define WEIGHT_MIN     10
+#define WEIGHT_MAX     1000
+
+#define TASK_COMM_LEN_ 16
 
 /*
- * 2. WEIGHT UPDATE (Userspace -> Kernel)
- * The RL agent calculates a new priority weight for a task and 
- * writes it to a BPF_MAP_TYPE_HASH map.
- * The kernel reads this map to decide how much time-slice to give the task.
+ * Kernel -> userspace, pushed through the ring buffer from ops.stopping,
+ * i.e. once per CPU burst of a task.
  */
-struct weight_update {
-    unsigned int pid;         // The Process ID we are updating
-    unsigned int weight;      // The new weight calculated by PyTorch
+struct telemetry_event {
+	__u64 run_ns;    /* time on CPU in this burst */
+	__u64 wait_ns;   /* time runnable-but-waiting before this burst */
+	__u32 pid;       /* thread id (kernel "pid") */
+	__u32 tgid;      /* process id */
+	__u32 weight;    /* weight that was in effect */
+	__u8  voluntary; /* 1 = blocked/slept, 0 = preempted (still runnable) */
+	__u8  _pad[3];
+	char  comm[TASK_COMM_LEN_];
 };
 
 #endif /* __SHARED_DEFS_H */
